@@ -398,11 +398,11 @@ def test_canadacomputers_backup_page():
                 return Resp(403)
             return Resp(200, card) if self.search_ok else Resp(403)
 
-    offers = ps5_watch.check_canadacomputers(Session(True), ("PS5 Pro",))
+    offers = ps5_watch.check_canadacomputers(Session(True), ("ps5 pro",))
     assert [o.title for o in offers] == ["SONY PlayStation 5 Pro Digital Edition"] and offers[0].in_stock
-    assert asked[1][1] == {"s": "ps5 pro"}                   # searched for the watched console only
+    assert asked[1][1] == {"s": "ps5 pro"}                   # the given backup search words only
     try:
-        ps5_watch.check_canadacomputers(Session(False), ("PS5 Pro",))
+        ps5_watch.check_canadacomputers(Session(False), ("ps5 pro",))
         assert False, "should fail when both pages are blocked"
     except RuntimeError as e:
         assert "category page" in str(e) and "search" in str(e)
@@ -468,6 +468,38 @@ def test_cheapest_in_stock_price():
     finally:
         ps5_watch.notify, ps5_watch.STATE_FILE, ps5_watch.HISTORY_CSV = orig
         del ps5_watch.RETAILERS["fake"], ps5_watch.HTTP_RETAILERS["fake"]
+
+
+def test_searches_from_config():
+    """config.yaml's "searches:" list is used; commented-out lines and consoles drop out."""
+    import yaml
+    import ps5_watch
+    cfg = yaml.safe_load("""
+filters: {max_price: {PS5 Digital: 850, PS5 Disc: 950}, min_price: 300}
+searches:
+  bestbuy:
+    PS5 Digital:
+      - digital one
+      # - digital two
+      - shared
+    PS5 Disc:
+      - shared
+    PS5 Pro:
+      - pro only          # Pro isn't watched, so this never runs
+  amazon:
+    PS5 Digital:
+      # - everything commented out
+""")
+    assert ps5_watch.queries_for("bestbuy", cfg) == ("digital one", "shared")
+    assert ps5_watch.queries_for("amazon", cfg) == ()
+    assert ps5_watch.queries_for("walmart", cfg) == ()                 # store not listed
+    # without a "searches:" section, the defaults in the code are used
+    assert ps5_watch.queries_for("walmart", {"filters": cfg["filters"]}) == ("ps5 console",)
+    # the example config gives exactly the code's defaults
+    from pathlib import Path
+    ex = yaml.safe_load((Path(__file__).parent / "config.example.yaml").read_text(encoding="utf-8"))
+    for k in ps5_watch.SEARCHES:
+        assert ps5_watch.queries_for(k, ex) == ps5_watch.queries_for(k, {"filters": ex["filters"]}), k
 
 
 def test_staples_pages_in_turns():
@@ -547,6 +579,7 @@ if __name__ == "__main__":
     test_canadacomputers_backup_page()
     test_vanished_listing_alerts_again()
     test_cheapest_in_stock_price()
+    test_searches_from_config()
     test_staples_pages_in_turns()
     test_crash_is_reported()
     print("all matcher tests passed")

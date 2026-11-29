@@ -184,25 +184,42 @@ def parse_price(text) -> float | None:
 # Only ONLINE stock counts at every store (in-store pickup is ignored).
 
 
-# Search words per store and console. Only the watched consoles' searches are run.
+# Search words per store and console: the DEFAULTS, used only when config.yaml has no
+# "searches:" section. Normally config.yaml's list is used (comment lines out there).
+# Only the watched consoles' searches are run.
 SEARCHES = {
     # Best Buy's search takes ~9 s per query and each of these returns all the consoles,
     # so one query per console is plenty.
     "bestbuy": {"PS5 Digital": ("playstation 5 digital edition bundle",),
                 "PS5 Disc": ("playstation 5 console bundle",),
                 "PS5 Pro": ("playstation 5 pro bundle",)},
-    "canadacomputers": {p: (p,) for p in PRODUCTS},  # products, not search words
+    # backup only: the category page (CC_PLAYSTATION_PAGE) lists every console
+    "canadacomputers": {"PS5 Digital": ("ps5 digital",), "PS5 Disc": ("ps5 slim console",),
+                        "PS5 Pro": ("ps5 pro",)},
     # Walmart's bot check blocks several searches in one visit; one search lists every model.
     "walmart": {p: ("ps5 console",) for p in PRODUCTS},
     "amazon": {"PS5 Digital": ("playstation 5 digital edition console",),
                "PS5 Disc": ("playstation 5 console slim",),
                "PS5 Pro": ("playstation 5 pro console",)},
+    # Staples' search is behind a bot check, so these are the product pages themselves.
+    "staples": {"PS5 Digital": ("https://www.staples.ca/products/3140351-en-sony-playstation-5-digital-edition-console",),
+                "PS5 Disc": ("https://www.staples.ca/products/3140352-en-sony-playstation-5-slim-console",),
+                "PS5 Pro": ("https://www.staples.ca/products/3103551-en-sony-playstation-5-pro-console",)},
 }
 
 
 def queries_for(key: str, cfg: dict) -> tuple[str, ...]:
-    # dict.fromkeys: a search shared by several consoles runs once
-    return tuple(dict.fromkeys(q for p in watched(cfg) for q in SEARCHES.get(key, {}).get(p, ())))
+    """The searches (or Staples page URLs) to run at a store, for the watched consoles.
+    From config.yaml's "searches:" section; a commented-out line is simply not there."""
+    # dict.fromkeys: a search shared by several consoles runs once.
+    return tuple(dict.fromkeys(q for p in watched(cfg) for q in searches_for(key, cfg, p)))
+
+
+def searches_for(key: str, cfg: dict, product: str) -> list[str]:
+    """One console's searches at one store, from config.yaml (or the defaults)."""
+    store = (cfg.get("searches") or SEARCHES).get(key) or {}
+    # "or ()": a console whose lines are all commented out is empty (None) in YAML.
+    return [str(q).strip() for q in (store.get(product) or ()) if q]
 
 
 def check_bestbuy(session: requests.Session, queries=("ps5 digital edition", "ps5 pro console")) -> list[Offer]:
@@ -260,10 +277,6 @@ def check_bestbuy(session: requests.Session, queries=("ps5 digital edition", "ps
 CC_PLAYSTATION_PAGE = "https://www.canadacomputers.com/en/877/playstation"
 
 
-CC_SEARCH_WORDS = {"PS5 Digital": "ps5 digital", "PS5 Disc": "ps5 slim console",
-                   "PS5 Pro": "ps5 pro"}  # backup only
-
-
 def _cc_cards(session: requests.Session, url: str, params=None) -> list:
     r = session.get(url, params=params, timeout=TIMEOUT)
     r.raise_for_status()
@@ -275,9 +288,11 @@ def _cc_cards(session: requests.Session, url: str, params=None) -> list:
 
 
 def check_canadacomputers(session: requests.Session, queries=None) -> list[Offer]:
-    """queries = the watched consoles (default: all), used only for the backup search.
+    """queries = search words, used only for the backup search (default: all in SEARCHES).
     The one category page covers every console. Online stock only."""
-    products = set(queries or PRODUCTS)
+    if isinstance(queries, str):
+        queries = (queries,)
+    words = queries or tuple(q for qs in SEARCHES["canadacomputers"].values() for q in qs)
     try:
         cards = _cc_cards(session, CC_PLAYSTATION_PAGE)
     except Exception as e:
@@ -285,9 +300,8 @@ def check_canadacomputers(session: requests.Session, queries=None) -> list[Offer
         log.warning("Canada Computers category page failed (%s); trying the search instead", e)
         try:
             cards = []
-            for p in products:
-                cards += _cc_cards(session, "https://www.canadacomputers.com/en/search",
-                                   {"s": CC_SEARCH_WORDS[p]})
+            for w in words:
+                cards += _cc_cards(session, "https://www.canadacomputers.com/en/search", {"s": w})
         except Exception as e2:
             raise RuntimeError(f"category page: {e}; search: {e2}") from e2
 
@@ -437,22 +451,15 @@ def _amazon_search(page, query: str) -> list[Offer]:
 
 
 # Staples sits behind Cloudflare, which blocks more often the more pages we load,
-# so we open only these product pages directly (one page per check) instead of
-# searching. Add a URL here if Staples lists a new PS5 bundle. Only the watched
-# consoles' pages are opened.
-STAPLES_PRODUCTS = {
-    "PS5 Digital": ("https://www.staples.ca/products/3140351-en-sony-playstation-5-digital-edition-console",),
-    "PS5 Disc": ("https://www.staples.ca/products/3140352-en-sony-playstation-5-slim-console",),
-    "PS5 Pro": ("https://www.staples.ca/products/3103551-en-sony-playstation-5-pro-console",),
-}
-SEARCHES["staples"] = STAPLES_PRODUCTS  # "searches" here are the product page URLs
+# so we open the product pages directly (one page per check) instead of searching.
+# The URLs are under "searches: staples:" in config.yaml (defaults in SEARCHES).
 
 
 def check_staples(page, queries=None) -> list[Offer]:
-    """queries = product page URLs (default: every page in STAPLES_PRODUCTS)."""
+    """queries = product page URLs (default: every page in SEARCHES["staples"])."""
     if isinstance(queries, str):
         queries = (queries,)
-    urls = queries or [u for us in STAPLES_PRODUCTS.values() for u in us]
+    urls = queries or [u for us in SEARCHES["staples"].values() for u in us]
     offers = []
     for url in urls:
         _load(page, url, wait_ms=4000)
@@ -671,6 +678,11 @@ def run_once(cfg: dict, dry_run: bool = False) -> int:
         return False
 
     enabled = [k for k, on in cfg["retailers"].items() if on and k in RETAILERS]
+    # A store with every search commented out in config.yaml is skipped. (Canada Computers
+    # still runs: its category page needs no search words; they're only the backup.)
+    for k in [k for k in enabled if k in SEARCHES and k != "canadacomputers" and not queries_for(k, cfg)]:
+        log.info("%s: skipped, no searches for the watched consoles in config.yaml", k)
+        enabled.remove(k)
     http_keys = [k for k in enabled if k in HTTP_RETAILERS and not slowed_down(k)]
     browser_keys = [k for k in enabled if k in BROWSER_RETAILERS]
 
@@ -929,15 +941,18 @@ def _status_table(cfg: dict, state: dict, product: str) -> None:
         if not enabled:
             print(f"  {DIM}{name:<18}{'-':<26}turned off in config.yaml{RESET}")
             continue
+        if key in SEARCHES and key != "canadacomputers" and not searches_for(key, cfg, product):
+            print(f"  {DIM}{name:<18}{'-':<26}no searches for {product} in config.yaml{RESET}")
+            continue
         c = checks.get(key)
         if not c:
             print(f"  {name:<18}{'not yet':<26}{DIM}waiting for first check{RESET}")
             continue
         limit = (browser_every * 2 + 10 if key in BROWSER_RETAILERS else 15) * 60
         t = c["time"]
-        if key == "staples" and c["ok"] and len(STAPLES_PRODUCTS) > 1:
+        if key == "staples" and c["ok"] and len(queries_for(key, cfg)) > 1:
             # one page per visit, in turns: show when THIS console's page was checked
-            pages = sum(p in STAPLES_PRODUCTS for p in watched(cfg))
+            pages = len(queries_for(key, cfg))
             limit = (browser_every * (pages + 1) + 10) * 60
             if product not in c.get("checked", {}):
                 print(f"  {name:<18}{'not yet':<26}{DIM}Staples checks one page per visit, in turns{RESET}")

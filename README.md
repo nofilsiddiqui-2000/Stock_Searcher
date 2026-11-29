@@ -87,7 +87,8 @@ Stop the watcher: `Unregister-ScheduledTask -TaskName "PS5 Stock Watch" -Confirm
 | `filters.max_price` | the products being watched (`PS5 Digital`, `PS5 Disc`, `PS5 Pro`), each with its price limit (before tax). Comment a line out to stop watching it. |
 | `filters.min_price` | anything cheaper is treated as an accessory (stands, covers, fans), never alerted |
 | `filters.first_party_only` | ignore marketplace / third-party sellers |
-| `retailers` | turn each store on or off |
+| `retailers` | turn each store on or off (`false`, or comment the line out) |
+| `searches` | what each store searches for, per console (Staples: its product page links). Comment out any line. A store with no searches left for the watched consoles is skipped. Walmart should keep a single search (more get blocked). |
 | `laptop_alarm` | play the alarm and show the pop-up on this computer |
 | `browser_check_minutes` | how often the Edge-window stores are checked |
 | `failure_alert_minutes` | how long a store can keep failing before you're warned (default 60) |
@@ -124,9 +125,10 @@ Everything product-specific is in `ps5_watch.py`, near the top of each section:
 1. **Recognise the product**: write an `is_<product>(title)` matcher next to `is_ps5_pro`, add
    the name to `PRODUCTS`, and add it to `product_of`. Add real titles (including look-alikes
    that must *not* match) to `test_matcher.py`.
-2. **Tell each store where to look**: add search words for it in `SEARCHES`, product page URLs in
-   `STAPLES_PRODUCTS`, and change `CC_PLAYSTATION_PAGE` (Canada Computers category page) if it's
-   in another category.
+2. **Tell each store where to look**: add search words for it under `searches:` in `config.yaml`
+   (Staples: product page URLs), also in `SEARCHES` in `ps5_watch.py` (the defaults used when
+   config.yaml has no `searches:` section), and change `CC_PLAYSTATION_PAGE` (Canada Computers
+   category page) if it's in another category.
 3. **Set the price**: add `<product name>: <limit>` under `filters.max_price` in `config.yaml`, and
    adjust `min_price` so accessories stay out.
 4. Run `python test_matcher.py` and `python ps5_watch.py --dry-run` and compare against the

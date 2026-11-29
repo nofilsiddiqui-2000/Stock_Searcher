@@ -22,10 +22,54 @@ retailers:
   bestbuy: true
   canadacomputers: true
   # these open a visible Microsoft Edge window for about a minute
-  staples: true    # opens only the watched products' pages (see STAPLES_PRODUCTS)
+  staples: true    # opens the product pages listed under searches: staples:
   walmart: true
   amazon: true
   # EB Games is not supported: its Cloudflare bot check blocks automated browsers.
+
+# What each store searches for, per console. Put # in front of a line to stop using it.
+# - Only the consoles under filters.max_price are searched, so there's no need to comment
+#   out a whole console here; do that under max_price instead.
+# - Every search shows all the consoles it finds, so one search can find another console too.
+# - A store with no searches left for the watched consoles is skipped.
+# - Fewer searches = fewer places looked. Searches only find listings; the title rules in
+#   ps5_watch.py still decide which console a listing is.
+searches:
+  bestbuy:      # about 9 seconds per search
+    PS5 Digital:
+      - playstation 5 digital edition bundle
+    PS5 Disc:
+      - playstation 5 console bundle
+    PS5 Pro:
+      - playstation 5 pro bundle
+  canadacomputers:   # backup only: the PlayStation category page is always read first
+    PS5 Digital:
+      - ps5 digital
+    PS5 Disc:
+      - ps5 slim console
+    PS5 Pro:
+      - ps5 pro
+  staples:      # product page links, not search words. One page per visit, in turns.
+    PS5 Digital:
+      - https://www.staples.ca/products/3140351-en-sony-playstation-5-digital-edition-console
+    PS5 Disc:
+      - https://www.staples.ca/products/3140352-en-sony-playstation-5-slim-console
+    PS5 Pro:
+      - https://www.staples.ca/products/3103551-en-sony-playstation-5-pro-console
+  walmart:      # keep it to ONE search: more than one per visit gets blocked by Walmart's bot check.
+    PS5 Digital:  # the same search is listed under each console and runs only once
+      - ps5 console
+    PS5 Disc:
+      - ps5 console
+    PS5 Pro:
+      - ps5 console
+  amazon:
+    PS5 Digital:
+      - playstation 5 digital edition console
+    PS5 Disc:
+      - playstation 5 console slim
+    PS5 Pro:
+      - playstation 5 pro console
 
 # When stock is found, also play a loud alarm on this computer with a pop-up
 # (click Yes to open the product page). Phone alerts are sent either way.
