@@ -910,7 +910,9 @@ def show_status(cfg: dict) -> None:
         verdict = f"{GREEN}RUNNING{RESET}"
     print(f"  Status:      {verdict}")
     print(f"  Last check:  {_ago(last_run)}")
-    if task and task.get("Next"):
+    if task and task["State"] == "Disabled":
+        print(f"  Next check:  none - turn it back on with: Enable-ScheduledTask -TaskName \"{TASK_NAME}\"")
+    elif task and task.get("Next"):
         try:
             from datetime import datetime
             nxt = datetime.fromisoformat(task["Next"]).strftime("%I:%M %p").lstrip("0")

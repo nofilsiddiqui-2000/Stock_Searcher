@@ -79,7 +79,30 @@ python test_matcher.py               # run the tests
 ```
 `status.cmd` opens the live status by double-click.
 
-Stop the watcher: `Unregister-ScheduledTask -TaskName "PS5 Stock Watch" -Confirm:$false`
+## Turning it off and on
+Once installed, the watcher runs **all the time** (every 5 minutes while you're logged in)
+until you turn it off. Run these in PowerShell:
+
+```powershell
+# Turn it OFF (pause). Nothing is deleted; settings and history are kept.
+Disable-ScheduledTask -TaskName "PS5 Stock Watch"
+
+# Turn it back ON
+Enable-ScheduledTask -TaskName "PS5 Stock Watch"
+
+# Is it on or off? ("Ready" or "Running" = on, "Disabled" = off)
+Get-ScheduledTask -TaskName "PS5 Stock Watch" | Select-Object State
+```
+
+- If a check is in progress when you turn it off, the task still shows `Running` until that
+  check finishes (up to about 2 minutes, sometimes with an Edge window open). After that it
+  shows `Disabled` and nothing more runs.
+- `--status` still works while it's off. It says `NOT RUNNING - the scheduled task is disabled`
+  and shows the results of the last check.
+- Closing a `--status --live` window (or pressing Ctrl+C in it) does **not** stop the watcher.
+  That window only shows results; the scheduled task does the checking.
+- To remove it completely: `Unregister-ScheduledTask -TaskName "PS5 Stock Watch" -Confirm:$false`.
+  To bring it back after that, run `install_task.ps1` again.
 
 ## Settings (`config.yaml`)
 | Setting | What it does |
