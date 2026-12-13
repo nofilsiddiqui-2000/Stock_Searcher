@@ -61,7 +61,10 @@ powershell -ExecutionPolicy Bypass -File .\install_task.ps1
    On Android, turn on **Instant delivery** for the topic and set the app's battery use to
    **Unrestricted**, or alerts only show up when you open the app.
 3. `install_task.ps1` adds a Windows Task Scheduler task, "PS5 Stock Watch", that runs a check
-   every 5 minutes while you're logged in. Re-run it after moving the folder.
+   every 5 minutes **from 5 AM to 5 PM every day**, while you're logged in and the computer is
+   awake. If it's asleep at 5 AM, checks start as soon as it wakes up. To change the hours, edit
+   `$startAt` and `$hours` at the top of `install_task.ps1` and run it again. Re-run it after
+   moving the folder, too.
 
 Optional shortcut: add this to your PowerShell profile (`notepad $PROFILE`) so `ps5` and
 `ps5 --live` work from any terminal:
@@ -80,8 +83,9 @@ python test_matcher.py               # run the tests
 `status.cmd` opens the live status by double-click.
 
 ## Turning it off and on
-Once installed, the watcher runs **all the time** (every 5 minutes while you're logged in)
-until you turn it off. Run these in PowerShell:
+Once installed, the watcher turns itself on at 5 AM and off at 5 PM every day (see Setup).
+The status screen shows `OFF HOURS` outside those hours. To stop it completely, even during
+those hours, run these in PowerShell (from Git Bash, wrap each one in `powershell -Command "..."`):
 
 ```powershell
 # Turn it OFF (pause). Nothing is deleted; settings and history are kept.
@@ -161,7 +165,9 @@ New store: write a `check_<store>(session_or_page, queries)` function that retur
 add it to `HTTP_RETAILERS` (plain requests) or `BROWSER_RETAILERS` (needs the Edge window).
 
 ## Things to know
-- It only runs while the computer is **on, awake and logged in**. No checks happen while it sleeps.
+- It only runs from 5 AM to 5 PM, and only while the computer is **on, awake and logged in**.
+  No checks happen while it sleeps. If the laptop wakes up after 5 PM having slept through the
+  last check, Windows may run that one missed check late; after that it waits for 5 AM.
 - Stores change their pages. If a store shows **FAILED** on the status screen for a while, its
   page probably changed and its check function needs updating.
 - Staples and Walmart show their bot check when one visit opens several pages, so Walmart

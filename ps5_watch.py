@@ -867,6 +867,16 @@ def _task_info() -> dict | None:
         return None
 
 
+def _off_hours(task: dict) -> bool:
+    """True when the task's next run is more than 10 min away: outside its daily hours
+    (a task running every 5 minutes is never that far from its next run)."""
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(task["Next"]).timestamp() - time.time() > 10 * 60
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _ago(ts: float | None) -> str:
     if not ts:
         return "never"
@@ -901,6 +911,9 @@ def show_status(cfg: dict) -> None:
                    f"{crash.get('error', '?')[:90]} (details in ps5_watch.log){RESET}")
     elif not last_run:
         verdict = f"{YELLOW}STARTING - waiting for the first check to finish{RESET}"
+    elif time.time() - last_run > stale_after and _off_hours(task):
+        verdict = (f"{GREEN}OFF HOURS{RESET} - outside its daily checking hours (set in "
+                   f"install_task.ps1); checks start again at the next check time below")
     elif time.time() - last_run > stale_after:
         verdict = (f"{YELLOW}PAUSED - no check since {_ago(last_run)}. Usually means the PC was "
                    f"asleep; checks resume by themselves within 5 min of waking{RESET}")
