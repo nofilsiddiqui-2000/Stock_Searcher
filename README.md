@@ -62,9 +62,11 @@ powershell -ExecutionPolicy Bypass -File .\install_task.ps1
    **Unrestricted**, or alerts only show up when you open the app.
 3. `install_task.ps1` adds a Windows Task Scheduler task, "PS5 Stock Watch", that runs a check
    every 5 minutes **from 5 AM to 5 PM every day**, while you're logged in and the computer is
-   awake. If it's asleep at 5 AM, checks start as soon as it wakes up. To change the hours, edit
-   `$startAt` and `$hours` at the top of `install_task.ps1` and run it again. Re-run it after
-   moving the folder, too.
+   awake. If it's asleep at 5 AM, checks start as soon as it wakes up and still stop at 5 PM.
+   To change the hours, edit `$startAt` and `$hours` at the top of `install_task.ps1` and run
+   it again, **and** change `CHECK_HOURS` near the top of the status section in `ps5_watch.py`
+   to match (the script checks the clock itself, because Windows counts its hours from the
+   first check that actually ran). Re-run `install_task.ps1` after moving the folder, too.
 
 Optional shortcut: add this to your PowerShell profile (`notepad $PROFILE`) so `ps5` and
 `ps5 --live` work from any terminal:
@@ -166,8 +168,8 @@ add it to `HTTP_RETAILERS` (plain requests) or `BROWSER_RETAILERS` (needs the Ed
 
 ## Things to know
 - It only runs from 5 AM to 5 PM, and only while the computer is **on, awake and logged in**.
-  No checks happen while it sleeps. If the laptop wakes up after 5 PM having slept through the
-  last check, Windows may run that one missed check late; after that it waits for 5 AM.
+  No checks happen while it sleeps. Outside 5 AM-5 PM Windows may still start the task, but
+  the script sees the time and quits straight away without checking anything.
 - Stores change their pages. If a store shows **FAILED** on the status screen for a while, its
   page probably changed and its check function needs updating.
 - Staples and Walmart show their bot check when one visit opens several pages, so Walmart

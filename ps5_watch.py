@@ -849,6 +849,15 @@ def run_once(cfg: dict, dry_run: bool = False) -> int:
 # --------------------------------------------------------------------------
 
 TASK_NAME = "PS5 Stock Watch"
+# Scheduled checks only run from 5 AM to 5 PM (24-hour clock: start hour, stop hour).
+# Windows counts its 12 hours from when the first check actually ran, so after a late
+# wake-up it would keep going into the night - this clock check stops that.
+# Keep in step with $startAt / $hours in install_task.ps1.
+CHECK_HOURS = (5, 17)
+
+
+def in_check_hours() -> bool:
+    return CHECK_HOURS[0] <= time.localtime().tm_hour < CHECK_HOURS[1]
 STORE_NAMES = {"bestbuy": "Best Buy", "canadacomputers": "Canada Computers",
                "staples": "Staples", "walmart": "Walmart", "amazon": "Amazon.ca"}
 GREEN, RED, YELLOW, BOLD, DIM, RESET = "\033[92m", "\033[91m", "\033[93m", "\033[1m", "\033[2m", "\033[0m"
@@ -870,6 +879,8 @@ def _task_info() -> dict | None:
 def _off_hours(task: dict) -> bool:
     """True when the task's next run is more than 10 min away: outside its daily hours
     (a task running every 5 minutes is never that far from its next run)."""
+    if not in_check_hours():
+        return True
     try:
         from datetime import datetime
         return datetime.fromisoformat(task["Next"]).timestamp() - time.time() > 10 * 60
@@ -1110,6 +1121,8 @@ def main() -> None:
         sys.exit(f"No {CONFIG_FILE.name} found. Copy config.example.yaml to {CONFIG_FILE.name} "
                  "and set your own ntfy topic in it.")
     scheduled_run = not (args.status or args.test_alert or args.dry_run)
+    if scheduled_run and not in_check_hours():
+        return  # outside 5 AM - 5 PM: do nothing (see CHECK_HOURS)
     if scheduled_run:
         setup_logging(verbose=False)
     try:
